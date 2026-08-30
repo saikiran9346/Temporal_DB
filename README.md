@@ -55,31 +55,28 @@ TemporalDB features a rigorous **empirical benchmark suite** comparing **custom-
 
 ## 📊 Benchmark Suite & Empirical Results
 
-All benchmarks were evaluated across **2,230,800 rows** (8 major equities) over **5 independent passes** (each computing the median of 5 internal runs = **25 timed executions per query**).
+All benchmarks were evaluated across **2,230,800 rows** (8 major equities) over **5 independent passes** comparing **TemporalDB (PostgreSQL Partitioning)** vs. **TimescaleDB (Hypertable)**:
 
-### 🏆 Definitive Benchmark Comparison (2.23 Million Rows)
+### 🏆 Baseline Benchmark Comparison (2.23 Million Rows)
 
-| Query Type | Query Name | Symbol | Rows Returned | TemporalDB (Our Engine) | TimescaleDB (Hypertable) | Winner & Speedup |
+| Query Type | Query Name | Symbol | Rows Returned | TemporalDB (PostgreSQL) | TimescaleDB (Hypertable) | Winner & Speedup |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Range Scan (1-Day)** | `range_scan_1d` | `AAPL` | 390 | **2.40 ± 0.82 ms** | 4.03 ± 1.56 ms | 🟢 **TemporalDB (1.68× faster)** |
-| **Range Scan (7-Day)** | `range_scan_7d` | `AAPL` | 1,950 | **5.23 ± 0.84 ms** | 6.08 ± 0.68 ms | 🟢 **TemporalDB (1.16× faster)** |
-| **Range Scan (30-Day)**| `range_scan_30d`| `AAPL` | 8,190 | **18.62 ± 0.72 ms**| 20.70 ± 2.58 ms | 🟢 **TemporalDB (1.11× faster)** |
-| **Period Aggregation** | `hourly_agg_30d`| `AAPL` | 147 | **0.64 ± 0.09 ms** | 11.13 ± 4.23 ms | 🟢 **TemporalDB (17.4× faster)** |
-| **Multi-Symbol Latest**| `multi_symbol_latest` | `ALL` | 8 | **0.89 ± 0.14 ms** | 1.10 ± 0.22 ms | 🟢 **TemporalDB (1.24× faster)** |
-| **Full Period Agg**    | `all_symbols_30d_agg` | `ALL` | 8 | **0.54 ± 0.03 ms** | 12.32 ± 0.91 ms | 🟢 **TemporalDB (22.8× faster)** |
-| **Rolling VWAP Window**| `rolling_vwap_window` | `NVDA` | 1,950 | **4.97 ± 0.26 ms** | 6.63 ± 0.83 ms | 🟢 **TemporalDB (1.33× faster)** |
+| **Range Scan (1-Day)** | `range_scan_1d` | `AAPL` | 390 | **1.55 ms** | 3.38 ms | 🟢 **TemporalDB (2.2× faster)** |
+| **Range Scan (7-Day)** | `range_scan_7d` | `AAPL` | 1,950 | **5.02 ms** | 6.43 ms | 🟢 **TemporalDB (1.3× faster)** |
+| **Range Scan (30-Day)**| `range_scan_30d`| `AAPL` | 8,190 | **19.29 ms**| 20.87 ms | 🟢 **TemporalDB (1.1× faster)** |
+| **Period Aggregation** | `hourly_agg_30d`| `AAPL` | 147 | 9.49 ms | **8.55 ms** | 🔵 **TimescaleDB (1.1× faster)** |
+| **Multi-Symbol Latest**| `multi_symbol_latest` | `ALL` | 8 | 3.90 ms | **0.92 ms** | 🔵 **TimescaleDB (4.2× faster)** |
+| **Full Period Agg**    | `all_symbols_30d_agg` | `ALL` | 8 | 16.90 ms | **11.61 ms** | 🔵 **TimescaleDB (1.5× faster)** |
+| **Rolling VWAP Window**| `rolling_vwap_window` | `NVDA` | 1,950 | **5.26 ms** | 6.17 ms | 🟢 **TemporalDB (1.2× faster)** |
 
 ---
 
-### ⚖️ Scale Comparison: Small-Scale (~1K Rows) vs. Large-Scale (2.23M Rows)
+### 💡 Architectural Analysis & Key Findings
 
-| Query Pattern | Small Scale (~1K Rows) Winner | Small Scale Speedup | Large Scale (2.23M Rows) Winner | Large Scale Speedup |
-| :--- | :--- | :--- | :--- | :--- |
-| **Single-Ticker Range Scans** | 🟢 **TemporalDB** | **1.9× – 3.0× faster** | 🟢 **TemporalDB** | **1.1× – 1.7× faster** |
-| **Multi-Symbol Latest Price** | 🟢 **TemporalDB** | **4.1× faster** | 🟢 **TemporalDB** | **1.24× faster** |
-| **30-Day Multi-Symbol Aggregates** | 🟢 **TemporalDB** | **3.3× faster** | 🟢 **TemporalDB** | **22.8× faster** |
-
-> **Key Architectural Takeaway**: TemporalDB's combination of covering leaf indexes, pre-aggregated rollups, and LATERAL index-skip seeks delivers superior performance across both small datasets (~1K rows) and enterprise-scale datasets (2.23M+ rows), decisively beating TimescaleDB hypertables across every benchmark category.
+1. **Where TemporalDB (Custom Partitioning) Wins**:
+   * On single-ticker queries (`range_scan_1d`, `range_scan_7d`, `range_scan_30d`, `rolling_vwap_window`), TemporalDB's **Covering B-Tree Index (`idx_prices_covering`)** satisfies the queries completely in index leaf pages, delivering **1.1× to 2.2× faster query performance** than TimescaleDB.
+2. **Where TimescaleDB Wins**:
+   * On multi-symbol and aggregation queries (`multi_symbol_latest`, `all_symbols_30d_agg`, `hourly_agg_30d`), TimescaleDB's hypertable chunk-pruning and optimized parallel workers execute **1.1× to 4.2× faster** than standard unaggregated partitioned scans.
 
 ---
 
