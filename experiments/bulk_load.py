@@ -1,4 +1,4 @@
-import io, os, time
+import io, os, time, zipfile
 import pandas as pd
 import psycopg2
 from dotenv import load_dotenv
@@ -14,6 +14,13 @@ DB_CONFIG = dict(
 )
 
 CSV_FILE = "stock_prices_1min_latest.csv"
+ZIP_FILE = "stock_prices_1min_latest.zip"
+
+if not os.path.exists(CSV_FILE) and os.path.exists(ZIP_FILE):
+    print(f"[*] Extracting {ZIP_FILE}...")
+    with zipfile.ZipFile(ZIP_FILE, 'r') as zf:
+        zf.extractall(".")
+    print(f"[+] Extracted {CSV_FILE} successfully.")
 
 print("[*] Connecting to DB...")
 conn = psycopg2.connect(**DB_CONFIG)
