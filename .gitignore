@@ -1,0 +1,30 @@
+# Environment & Secrets
+.env
+backend/.env
+frontend/.env
+*.env.local
+
+# Large Datasets (> 100MB exceeds GitHub hard limit)
+stock_prices_1min_latest.csv
+
+# Node dependencies & build artifacts
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+frontend/build/
+dist/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+*.egg-info/
+.venv/
+venv/
+ENV/
+
+# System files
+.DS_Store
+Thumbs.db
+*.log
