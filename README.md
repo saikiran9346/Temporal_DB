@@ -53,6 +53,34 @@ TemporalDB features a rigorous **empirical benchmark suite** comparing **custom-
 
 ---
 
+## 🗄️ Database Schema & Data Model
+
+The PostgreSQL database (`csvdb`) is organized into **10 logical tables** divided into Core Application tables and Observability / Benchmarking tables:
+
+### 🟢 Core Application Tables
+
+| Table Name | Partitioning / Type | Primary Key | Key Indexes | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **`symbols`** | Standard Table | `id` | `UNIQUE(symbol)` | Master catalog of tracked equities (`AAPL`, `MSFT`, `GOOGL`, etc.) with sector and exchange info. |
+| **`stock_prices`** | Range Partitioned *(14 Quarters)* | `(ts, symbol_id)` | `idx_prices_covering`<br>`idx_prices_ts_brin` | Primary 1-minute intraday OHLCV time-series table powering real-time charts and WebSocket feeds. |
+| **`daily_ohlcv`** | Range Partitioned *(4 Years)* | `(trade_date, symbol_id)` | `idx_daily_symbol_date` | Pre-calculated daily aggregate candles powering multi-month/multi-year historical chart views. |
+| **`hourly_ohlcv`** | Standard Rollup Table | `(hour_bucket, symbol_id)` | `idx_hourly_symbol_hour` | 1-hour pre-aggregated rollup table eliminating live group-by aggregation across raw 1-minute data. |
+| **`users`** | Standard Table | `id` | `UNIQUE(email)` | User accounts, authentication credentials, and virtual cash balance (`cash_balance`) for paper trading. |
+| **`trades`** | Standard Table | `id` | `idx_trades_user`, `idx_trades_symbol` | Paper trading execution ledger recording buy/sell orders, executed prices, volume, and timestamps. |
+| **`holdings`** | Standard Table | `(user_id, symbol_id)` | `idx_holdings_user` | User portfolio positions tracking current share quantities and volume-weighted average buy price. |
+
+---
+
+### 🟡 Supporting & Observability Tables
+
+| Table Name | Structure | Key Columns | Purpose |
+| :--- | :--- | :--- | :--- |
+| **`stock_prices_tsdb`** | Single Table | `ts, symbol_id, open, high, low, close, volume` | Unpartitioned baseline table used to mirror TimescaleDB's hypertable structure on port 5433. |
+| **`ingestion_log`** | Standard Table | `batch_id, rows_inserted, duration_ms, source` | Streaming telemetry recording batch sizes, ingest durations, and throughput statistics. |
+| **`query_benchmark`** | Standard Table | `query_name, db_type, exec_ms, plan_ms, notes` | Persistent latency metrics table tracking execution times across database engines and optimization passes. |
+
+---
+
 ## 📊 Benchmark Suite & Empirical Results
 
 All benchmarks were evaluated across **2,230,800 rows** (8 major equities) over **5 independent passes** comparing **TemporalDB (PostgreSQL Partitioning)** vs. **TimescaleDB (Hypertable)**:
