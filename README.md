@@ -16,24 +16,74 @@
 
 TemporalDB features a rigorous **empirical benchmark suite** comparing **custom-partitioned PostgreSQL** against **TimescaleDB hypertables** across **2.23 Million historical financial records** (spanning 8 major equities: `AAPL`, `MSFT`, `GOOGL`, `TSLA`, `AMZN`, `NVDA`, `META`, and `SPY`).
 
-```
-                              ┌───────────────────────────────────────────────────┐
-                              │                 TemporalDB Flow                   │
-                              └───────────────────────────────────────────────────┘
-                                                        │
-          ┌─────────────────────────────────────────────┴─────────────────────────────────────────────┐
-          ▼                                                                                           ▼
-  ┌───────────────┐                                                                           ┌───────────────┐
-  │ CSV Streamer  │ ──(Streaming 1-Min Bars)──► ┌───────────────────────────────────────┐ ──► │  Node.js API  │
-  │ / Live Feed   │                            │       PostgreSQL 18 (csvdb)           │     │  & WebSocket  │
-  └───────────────┘                            │  ├── 14 Quarterly Partitions          │     └───────┬───────┘
-                                               │  ├── Covering B-Tree Leaf Indexes     │             │
-                                               │  ├── Pre-Aggregated Rollup Tables     │             │ (Live Push)
-                                               │  └── LATERAL Skip-Scan Queries        │             ▼
-                                               └───────────────────────────────────────┘     ┌───────────────┐
-                                                                                             │ React Trading │
-                                                                                             │   Dashboard   │
-                                                                                             └───────────────┘
+```mermaid
+flowchart TB
+    subgraph INGESTION["📥 1. Ingestion & Live Streaming"]
+        direction TB
+        CSV["📄 1-Minute Historical CSV<br/>(2.23M Bars · 8 Equities)"]
+        YF["🌐 Live Market Feeds<br/>(yfinance / Alpaca API)"]
+        STREAMER["⚡ High-Throughput Streamer<br/>(Binary COPY / Real-Time Playback)"]
+        CSV --> STREAMER
+        YF --> STREAMER
+    end
+
+    subgraph STORAGE["🗄️ 2. TemporalDB Engine (PostgreSQL 18)"]
+        direction TB
+        PART["🗂️ Range-Partitioned Time-Series<br/>(stock_prices · 14 Quarterly Partitions)"]
+        
+        subgraph INDEXES["⚡ Performance Indexes"]
+            COV["🔍 Covering B-Tree Index<br/>(idx_prices_covering: INCLUDE OHLCV)"]
+            BRIN["📦 BRIN Block-Range Index<br/>(idx_prices_ts_brin)"]
+        end
+        
+        subgraph ROLLUPS["📊 Pre-Aggregated Downsampling"]
+            HOURLY["⏱️ 1-Hour Rollup (hourly_ohlcv)"]
+            DAILY["📅 1-Day Rollup (daily_ohlcv)"]
+        end
+
+        LATERAL["🚀 LATERAL Index-Skip Seeks<br/>(0.89ms Multi-Ticker Latest Prices)"]
+        
+        PART --- INDEXES
+        PART --> ROLLUPS
+        PART --> LATERAL
+    end
+
+    subgraph BENCHMARK["⚖️ Comparative Engine"]
+        TSDB["🐳 TimescaleDB Container (Port 5433)<br/>(144 Weekly Hypertable Chunks)"]
+    end
+
+    subgraph BACKEND["⚙️ 3. Application Services (Node.js & Express)"]
+        REST["🌐 REST API (Port 4000)<br/>(/stocks, /intraday, /indicators, /trade)"]
+        WS["📡 WebSocket Broadcaster<br/>(ws://localhost:4000/ws)"]
+    end
+
+    subgraph FRONTEND["💻 4. Real-Time Trading UI (React 18)"]
+        CHARTS["📈 Lightweight Candlestick Charts"]
+        IND["📊 Live Technical Indicators (VWAP · SMA)"]
+        PANEL["💼 Paper Trading & Portfolio P&L"]
+    end
+
+    STREAMER -->|"High-Throughput Batch Inserts"| STORAGE
+    STORAGE -.->|"Side-by-Side Benchmarking"| TSDB
+    STORAGE -->|"Sub-Millisecond Queries"| REST
+    STREAMER -->|"Live Event Push"| WS
+    REST -->|"REST Payloads"| FRONTEND
+    WS -->|"Real-Time Tick Feed"| FRONTEND
+    FRONTEND --> CHARTS
+    FRONTEND --> IND
+    FRONTEND --> PANEL
+
+    classDef ingestion fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+    classDef storage fill:#0f172a,stroke:#818cf8,stroke-width:2px,color:#f8fafc;
+    classDef backend fill:#1e1b4b,stroke:#a855f7,stroke-width:2px,color:#f8fafc;
+    classDef frontend fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#f8fafc;
+    classDef tsdb fill:#451a03,stroke:#fb923c,stroke-width:2px,color:#f8fafc;
+
+    class CSV,YF,STREAMER ingestion;
+    class PART,COV,BRIN,HOURLY,DAILY,LATERAL storage;
+    class TSDB tsdb;
+    class REST,WS backend;
+    class CHARTS,IND,PANEL frontend;
 ```
 
 ---
